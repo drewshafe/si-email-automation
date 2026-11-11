@@ -191,6 +191,20 @@
   body.pm .btn-main, body.pm .seg button.on { background:linear-gradient(135deg,#b8902d,#e3c56a); color:#0a0a0a; }
   body.pm .swatches .sw-apply { color:#d4af37; }
   body.pm details.sample { border-color:#22222b; }
+  /* Branding from the merchant folder */
+  .bf { margin:-8px 0 18px; position:relative; }
+  .bf-btn { width:100%; padding:10px 14px; border-radius:30px; border:1px dashed var(--accent); background:transparent; color:var(--accent); font:inherit; font-weight:700; font-size:0.86em; cursor:pointer; text-align:center; }
+  .bf-btn:hover { background:var(--chip); }
+  .bf-dd { position:absolute; top:100%; left:0; right:0; margin-top:6px; max-height:340px; overflow:auto; background:#fff; border:1px solid #d8dbe8; border-radius:14px; box-shadow:0 14px 40px rgba(20,24,60,.18); padding:6px; z-index:60; }
+  .bf-dd .hd { font-size:0.7em; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#6b7090; padding:6px 10px 4px; }
+  .bf-dd .it { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; border:0; background:none; font:inherit; padding:8px 10px; border-radius:9px; cursor:pointer; color:#1d2240; }
+  .bf-dd .it:hover, .bf-dd .it:focus-visible { background:#f3f4fb; outline:none; }
+  .bf-dd .it b { font-weight:600; font-size:0.9em; }
+  .bf-dd .it span { font-size:0.78em; color:#6b7090; }
+  .bf-dd .em { padding:10px; color:#6b7090; font-size:0.84em; line-height:1.45; }
+  body.pm .bf-dd { background:#15151c; border-color:#2e2b22; }
+  body.pm .bf-dd .it { color:#ece6d6; }
+  body.pm .bf-dd .it:hover { background:#1f1b10; }
 </style>
 <script src="https://drewshafe.github.io/si-roi-calculator/sb.js"></script>
 <script src="https://drewshafe.github.io/si-rep-hub/folder-bar.js"></script>
@@ -203,6 +217,7 @@
     <div class="card">
       <h1>Email</h1>
       <p class="sub">Customize how your email looks to give a better experience to your customers.</p>
+      <div class="bf" id="brandFromFolder"></div>
 
       <div class="field"><input type="text" id="storeName" placeholder=" " autocomplete="off"><label>Store Name</label></div>
       <div class="field"><input type="text" id="senderName" placeholder=" " autocomplete="off"><label>Sender Name</label></div>
@@ -628,6 +643,69 @@
   applyLink();
   syncInputs();
   render();
+
+  const BF_NAMES = { storeName: 'store name', logo: 'logo', banner: 'banner', btnColor: 'button color', btnText: 'button text color', linkColor: 'link color' };
+  function bfFromFolder(f) {
+    return { storeName: f.name, logo: f.logo || null, banner: f.banner || null, btnColor: f.accent, btnText: f.accent ? contrastText(f.accent) : null, linkColor: f.accent };
+  }
+  function bfFromOther(d) {   // a Claim Wizard save
+    const c = normHex(d.primary);
+    return { storeName: d.storeName, logo: d.logo || null, btnColor: c, btnText: c ? contrastText(c) : null, linkColor: c };
+  }
+
+  // ── Branding from the merchant folder: the folder's own branding (logo, brand color, font,
+  // banner from Custom Build) or the branding in this merchant's Claim Wizard save. Only
+  // branding fields change; order details and test data stay as they are. ──
+  function bfFolderBrand(m) {
+    const cb = (m.cb || {}).branding || {}, b = (m.bld || {}).branding || {};
+    return {
+      name: m.name || '', logo: m.logo_path || b.logoUrl || cb.logoUrl || '',
+      accent: normHex(b.accent || cb.accentHex || ''), font: b.hdrFont || b.font || cb.hdrFont || cb.font || '',
+      banner: b.bannerUrl || cb.bannerUrl || ''
+    };
+  }
+  function bfSync() {
+    const el = $('brandFromFolder'); if (!el) return;
+    const a = !VIEW && window.SIsb && SIsb.getActiveFolder();
+    el.innerHTML = a ? `<button type="button" class="bf-btn" aria-haspopup="true" onclick="bfMenu()">📁 Load branding from ${esc(a.name)} ▾</button>` : '';
+  }
+  async function bfMenu() {
+    const box = $('brandFromFolder'); let dd = box.querySelector('.bf-dd');
+    if (dd) { dd.remove(); return; }
+    const a = SIsb.getActiveFolder(); if (!a) return;
+    dd = document.createElement('div'); dd.className = 'bf-dd'; dd.setAttribute('role', 'menu'); dd.innerHTML = '<div class="em">Loading…</div>';
+    box.appendChild(dd);
+    const items = [];
+    try {
+      const m = await SIsb.getMerchant(a.id), f = bfFolderBrand(m);
+      const has = [f.logo && 'logo', f.accent && 'brand color', f.font && false && 'font', f.banner && 'banner'].filter(Boolean);
+      if (has.length) items.push({ src: 'folder', title: 'Folder branding', sub: has.join(', ') });
+    } catch (e) {}
+    try {
+      if (await SIsb.currentUser()) (await SIsb.listAssets(a.id, 'claim')).filter(r => r.source !== 'upload' && r.source !== 'link')
+        .forEach(r => items.push({ src: 'asset', id: r.id, title: 'Claim Wizard · ' + (r.title || 'Untitled'), sub: 'store name, logo, primary color → button + link colors' }));
+      else items.push({ note: 'Sign in from the folder bar to also use this merchant’s Claim Wizard saves.' });
+    } catch (e) {}
+    const real = items.filter(i => !i.note);
+    dd.innerHTML = `<div class="hd">Branding in ${esc(a.name)}</div>` +
+      (real.length ? items.map((it, i) => it.note ? `<div class="em">${esc(it.note)}</div>` : `<button type="button" class="it" role="menuitem" data-i="${i}"><b>${esc(it.title)}</b><span>${esc(it.sub)}</span></button>`).join('')
+        : `<div class="em">No branding saved in ${esc(a.name)} yet: no folder logo or brand color, and no Claim Wizard saves.${items[0] && items[0].note ? ' ' + esc(items[0].note) : ''}</div>`);
+    dd.onclick = async ev => {
+      const b = ev.target.closest('.it'); if (!b) return;
+      const it = items[+b.dataset.i]; dd.remove();
+      try {
+        const got = it.src === 'folder' ? bfFromFolder(bfFolderBrand(await SIsb.getMerchant(a.id))) : bfFromOther((await SIsb.getAsset(it.id)).data || {});
+        const keys = Object.keys(got).filter(k => got[k] != null && got[k] !== '');
+        if (!keys.length) { showToast('Nothing to use in that save'); return; }
+        keys.forEach(k => { state[k] = got[k]; });
+        ['logoChecks', 'bannerChecks'].forEach(id => $(id).innerHTML = ''); syncInputs(); render();
+        showToast('Branding loaded: ' + keys.map(k => BF_NAMES[k] || k).join(', '));
+      } catch (e) { showToast('Couldn’t load: ' + (e.message || e)); }
+    };
+  }
+  document.addEventListener('click', e => { const dd = document.querySelector('#brandFromFolder .bf-dd'); if (dd && !$('brandFromFolder').contains(e.target)) dd.remove(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const dd = document.querySelector('#brandFromFolder .bf-dd'); if (dd) dd.remove(); } });
+  if (window.SIsb) { SIsb.onActiveFolder(bfSync); bfSync(); }
 
   // ── Merchant folder save/load (Rep Hub → Merchant Folders) ──
   if (!VIEW && window.SIFolderBar) SIFolderBar.mount({
