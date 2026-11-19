@@ -298,8 +298,8 @@
           <button type="button" data-type="delivered">Delivered</button>
         </div>
         <div class="dev-seg" id="segDev" title="Preview size">
-          <button type="button" data-dev="desktop" class="on">🖥 Desktop</button>
-          <button type="button" data-dev="mobile">📱 Mobile</button>
+          <button type="button" data-dev="desktop">🖥 Desktop</button>
+          <button type="button" data-dev="mobile" class="on">📱 Mobile</button>
         </div>
       </div>
     </div>
@@ -628,11 +628,13 @@
     const mobile = dev === 'mobile';
     document.body.classList.toggle('phone-mode', mobile);
     document.querySelectorAll('#segDev button').forEach(b => b.classList.toggle('on', (b.dataset.dev === 'mobile') === mobile));
-    try { localStorage.setItem('si_preview_device', mobile ? 'mobile' : 'desktop'); } catch (e) {}
+    try { localStorage.setItem('si_email_device', mobile ? 'mobile' : 'desktop'); } catch (e) {}
   }
   document.querySelectorAll('#segDev button').forEach(b => b.addEventListener('click', () => setDevice(b.dataset.dev)));
   window.addEventListener('message', e => { const d = e.data; if (d && d.siExp === 'device') document.body.classList.toggle('phone-mode', !!d.mobile); });
-  if (!VIEW) { try { if (localStorage.getItem('si_preview_device') === 'mobile') setDevice('mobile'); } catch (e) {} }
+  // The editor opens on Mobile (most order emails are read on a phone) unless the rep last picked Desktop here.
+  // Its own key, so the Claim Wizard's Desktop/Mobile choice doesn't carry over.
+  if (!VIEW) { let dev = 'mobile'; try { if (localStorage.getItem('si_email_device') === 'desktop') dev = 'desktop'; } catch (e) {} setDevice(dev); }
 
   // ── Rep Hub theme hand-off ──
   function setTheme(t) { document.body.classList.toggle('pm', t === 'midnight'); }
