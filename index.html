@@ -60,6 +60,14 @@
   .chk.warn { background:#fff3dc; color:#9a6200; }
   .thumb { display:none; margin-top:8px; max-width:150px; max-height:46px; border:1px dashed #d4d7e6; border-radius:6px; padding:3px; background:#fafbff; }
   .thumb.show { display:block; }
+  .bk-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px; font-size:0.72em; color:var(--muted); font-weight:600; }
+  .bk-row[hidden] { display:none; }
+  .bk-row button { width:46px; height:28px; padding:0; border-radius:6px; border:1px solid #d4d7e6; background:#fafbff; cursor:pointer; overflow:hidden; }
+  .bk-row button img { width:100%; height:100%; object-fit:cover; display:block; }
+  .bk-row button:hover, .bk-row button:focus-visible { border-color:var(--accent); outline:none; }
+  .bk-row button.on { border:2px solid var(--accent); }
+  body.pm .bk-row button { border-color:#3a3527; background:#0b0b0f; }
+  body.pm .bk-row button.on, body.pm .bk-row button:hover { border-color:#d4af37; }
 
   details.sample { margin-top:6px; border-top:1px solid #eceef5; padding-top:12px; }
   details.sample summary { cursor:pointer; font-size:0.68em; font-weight:800; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); list-style:none; }
@@ -250,6 +258,7 @@
           <div class="h">Recommended width 600px, recommended height 300px</div>
           <div class="checks" id="bannerChecks"></div>
           <img class="thumb" id="bannerThumb" alt="">
+          <div class="bk-row" id="bannerKit" hidden></div>
         </div>
         <div class="up-btns">
           <button class="btn-up" type="button" onclick="document.getElementById('bannerFile').click()"><span>+</span> Upload</button>
@@ -437,6 +446,7 @@
     $('bannerThumb').classList.toggle('show', !!state.banner);
     if (state.logo) $('logoThumb').src = state.logo;
     if (state.banner) $('bannerThumb').src = state.banner;
+    bkMark();
     saveShared();
   }
 
@@ -670,7 +680,41 @@
     const el = $('brandFromFolder'); if (!el) return;
     const a = !VIEW && window.SIsb && SIsb.getActiveFolder();
     el.innerHTML = a ? `<button type="button" class="bf-btn" aria-haspopup="true" onclick="bfMenu()">📁 Load branding from ${esc(a.name)} ▾</button>` : '';
+    bkSync();
   }
+
+  // ── Banner from the Brand kit: the active folder's banner, lifestyle, hero and saved photos
+  // (merchants.brand) as one-click choices beside Banner Image. Only a click changes the banner,
+  // exactly like an upload; loading or switching folders never does. ──
+  var _bkSeq = 0;
+  function bkImages(b) {
+    b = b || {}; const out = [];
+    const add = (u, l) => { u = typeof u === 'string' ? u.trim() : ''; if (u && !out.some(x => x.u === u)) out.push({ u, l }); };
+    add(b.banner, 'Banner'); add(b.lifestyle, 'Lifestyle photo'); add(b.hero, 'Hero');
+    (Array.isArray(b.photos) ? b.photos : []).forEach((p, i) => { if (p) add(p.u, p.l || 'Photo ' + (i + 1)); });
+    return out;
+  }
+  async function bkSync() {
+    const el = $('bannerKit'); if (!el) return;
+    const seq = ++_bkSeq, a = !VIEW && window.SIsb && SIsb.getActiveFolder();
+    let list = [];
+    if (a) {
+      try { const c = await SIsb.client(); const r = await c.from('merchants').select('brand').eq('id', a.id).single(); list = bkImages(r.data && r.data.brand); } catch (e) {}
+    }
+    if (seq !== _bkSeq) return;   // a newer folder switch won
+    el.innerHTML = ''; el.hidden = !list.length;
+    if (!list.length) return;
+    const lb = document.createElement('span'); lb.textContent = 'From Brand kit:'; el.appendChild(lb);
+    list.forEach(it => {
+      const b = document.createElement('button'), im = document.createElement('img');
+      b.type = 'button'; b._u = it.u; b.title = it.l + ': use as the banner'; b.setAttribute('aria-label', 'Use ' + it.l + ' as the banner');
+      im.src = it.u; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
+      b.onclick = () => { state.banner = it.u; $('bannerChecks').innerHTML = ''; render(); showToast('Banner set from Brand kit'); };
+      el.appendChild(b);
+    });
+    bkMark();
+  }
+  function bkMark() { document.querySelectorAll('#bannerKit button').forEach(b => b.classList.toggle('on', b._u === state.banner)); }
   async function bfMenu() {
     const box = $('brandFromFolder'); let dd = box.querySelector('.bf-dd');
     if (dd) { dd.remove(); return; }
