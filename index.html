@@ -709,6 +709,31 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const dd = document.querySelector('#brandFromFolder .bf-dd'); if (dd) dd.remove(); } });
   if (window.SIsb) { SIsb.onActiveFolder(bfSync); bfSync(); }
 
+  // Merchant Folders → 🎨 Customize from Brand kit opens this tab with ?kit=1: the active merchant's name,
+  // Brand kit logo and colors (and folder branding for the rest) go straight in, once.
+  async function kitApply() {
+    const a = window.SIsb && SIsb.getActiveFolder();
+    if (!a) { showToast('Pick a merchant in the folder bar first'); return; }
+    try {
+      const f = bfFolderBrand(await SIsb.getMerchant(a.id) || {});
+      let kit = {};
+      try { const c = await SIsb.client(); const r = await c.from('merchants').select('brand').eq('id', a.id).single(); kit = (r.data && r.data.brand) || {}; } catch (e) {}
+      const col = kit.colors || {};
+      f.accent = normHex(col.primary || '') || normHex(col.accent || '') || f.accent;
+      const got = bfFromFolder(f);
+      const keys = Object.keys(got).filter(k => got[k] != null && got[k] !== '');
+      if (!keys.length) { showToast('No Brand kit saved for ' + a.name + ' yet'); return; }
+      keys.forEach(k => { state[k] = got[k]; });
+      ['logoChecks', 'bannerChecks'].forEach(id => $(id).innerHTML = ''); syncInputs(); render();
+      showToast(a.name + ' Brand kit applied: ' + keys.map(k => BF_NAMES[k] || k).join(', '));
+    } catch (e) { showToast('Couldn’t load the Brand kit: ' + (e.message || e)); }
+  }
+  if (!VIEW && new URLSearchParams(location.search).get('kit') === '1') {
+    const q = new URLSearchParams(location.search); q.delete('kit');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    kitApply();
+  }
+
   // ── Merchant folder save/load (Rep Hub → Merchant Folders) ──
   if (!VIEW && window.SIFolderBar) SIFolderBar.mount({
     kind: 'email', tool: 'Email Automation', before: document.querySelector('.wrap'),
