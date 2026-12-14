@@ -714,6 +714,9 @@
     ['pvBtn', 'pvRetClaim'].forEach(id => $(id).addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*')));
     document.querySelector('[data-claim]').addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*'));
     window.addEventListener('message', e => { const d = e.data; if (d && d.siExp === 'set') { if (d.type) state.type = d.type; render(); scrollTo(0, 0); } });
+    // The experience's Desktop email zoom (1 = as before). Only the email scales: the page around it keeps its
+    // width, so the email keeps the layout its pane gives it and simply shows more of itself, smaller.
+    window.addEventListener('message', e => { const d = e.data; if (d && d.siExp === 'zoom') { const z = Math.max(0.3, Math.min(1, +d.z || 1)); $('email').style.zoom = z < 1 ? String(z) : ''; } });
   }
 
   // ── Desktop / Mobile preview (also set by the Email → Claim experience in view mode) ──
