@@ -205,6 +205,24 @@
 
   .btn-exp { width:100%; margin-top:10px; padding:11px; border-radius:30px; border:1px dashed var(--accent); background:transparent; color:var(--accent); font:inherit; font-weight:700; font-size:0.86em; cursor:pointer; }
   .btn-exp:hover { background:var(--chip); }
+  /* ── Experience link layout (which view the Email → Claim link opens in, and each view's steps / hint / zoom) ── */
+  .xs { margin-top:10px; border:1px solid var(--line); border-radius:14px; background:var(--card); font-size:0.86em; }
+  .xs summary { list-style:none; cursor:pointer; padding:10px 14px; font-weight:700; color:var(--ink); display:flex; align-items:center; gap:6px; }
+  .xs summary::-webkit-details-marker { display:none; }
+  .xs summary::after { content:'▾'; margin-left:auto; color:var(--muted); transition:transform .15s; }
+  .xs[open] summary::after { transform:rotate(180deg); }
+  .xs summary span { font-weight:600; color:var(--muted); }
+  .xs-b { padding:2px 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .xs-l { font-size:0.78em; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:5px; }
+  .xs-h { font-weight:700; color:var(--ink); padding-top:8px; border-top:1px solid var(--line); }
+  .xs-seg { display:flex; flex-wrap:wrap; gap:3px; background:var(--chip); border-radius:10px; padding:3px; }
+  .xs-seg button { flex:1 1 auto; font:inherit; font-size:0.92em; font-weight:700; color:var(--muted); background:none; border:0; border-radius:8px; padding:6px 7px; cursor:pointer; white-space:nowrap; }
+  .xs-seg button.on { background:var(--accent); color:#fff; }
+  body.pm .xs-seg button.on { background:linear-gradient(135deg,#b8902d,#e3c56a); color:#0a0a0a; }
+  .xs-note { font-size:0.92em; line-height:1.45; color:var(--muted); }
+  .xs-row { display:flex; gap:8px; }
+  .xs-a { flex:1; font:inherit; font-size:0.95em; font-weight:700; color:var(--ink); background:var(--field-bg); border:1px solid var(--line); border-radius:10px; padding:8px; cursor:pointer; }
+  .xs-a:hover { border-color:var(--accent); }
 
   /* ── Project Midnight (Rep Hub theme) — chrome only; the email stays as customers see it ── */
   body.pm { --page:#07070a; --card:#111116; --ink:#ece6d6; --muted:#9a927f; --line:#2a2a33; --field-bg:#0b0b0f; --chip:#1d1a12; }
@@ -310,6 +328,18 @@
         <button class="btn-ghost" type="button" onclick="resetAll()">Reset</button>
       </div>
       <button class="btn-exp" type="button" onclick="copyExperience()" title="Combines this email design with your latest Claim Wizard design">✉️ → 🛡️ Copy Email → Claim Experience link</button>
+      <details class="xs" id="xsBox">
+        <summary>⚙ Experience link layout <span id="xsSum"></span></summary>
+        <div class="xs-b">
+          <div><div class="xs-l">Link opens in</div><div class="xs-seg" id="xsDev"><button type="button" data-v="desktop" title="The email and the claim side by side">🖥 Desktop</button><button type="button" data-v="desktop2" title="One browser window: the emails flow into the claim">🖥 Desktop 2</button><button type="button" data-v="mobile" title="One screen at a time inside a phone">📱 Mobile</button></div></div>
+          <div class="xs-h" id="xsFor">Mobile settings</div>
+          <div id="xsEzRow"><div class="xs-l">Email zoom</div><div class="xs-seg" id="xsEz"><button type="button" data-v="100">100%</button><button type="button" data-v="90">90%</button><button type="button" data-v="80">80%</button><button type="button" data-v="70">70%</button><button type="button" data-v="60">60%</button><button type="button" data-v="50">50%</button></div></div>
+          <div><div class="xs-l">Steps</div><div class="xs-seg" id="xsHdr"><button type="button" data-v="top">Top</button><button type="button" data-v="side">Left</button><button type="button" data-v="hide">Hidden</button></div></div>
+          <div><div class="xs-l">Hint &amp; buttons</div><div class="xs-seg" id="xsNav"><button type="button" data-v="float" title="The “Click File a Claim” bubble over the claim">On claim</button><button type="button" data-v="off" title="No hint or buttons">Off</button><button type="button" data-v="below">Below</button><button type="button" data-v="left">Left</button><button type="button" data-v="right">Right</button><button type="button" data-v="alt" title="Switches side each step">Alternate</button><button type="button" data-v="hide" title="Just the ‹ › buttons">Buttons only</button></div></div>
+          <div class="xs-note" id="xsNote"></div>
+          <div class="xs-row"><button class="xs-a" type="button" id="xsOpen">Open experience ↗</button><button class="xs-a" type="button" id="xsReset">Defaults</button></div>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -703,10 +733,61 @@
   function experienceLink() {
     let c = '';
     try { c = localStorage.getItem('si_exp_claim') || ''; } catch (e) {}
-    return location.origin + '/si-claim-wizard/experience.html#e=' + encodeState() + '&c=' + c;
+    return location.origin + '/si-claim-wizard/experience.html#e=' + encodeState() + '&c=' + c + xsParams();
   }
   function copyExperience() {
     navigator.clipboard.writeText(experienceLink()).then(() => showToast('Experience link copied!'), () => showToast('Could not copy'));
+  }
+  // ── Experience link layout: which view the Email → Claim link opens in, and each view's steps bar, hint &
+  // buttons and (desktop) email zoom. Kept in this browser ('si_exp_layout', shared with the other tool, so
+  // Email Automation and the Claim Wizard build the same link) and added to the link as &dev= and each view's
+  // picks (Desktop &ez= &hdr= &nudge=, Desktop 2 &ez2= &hdr2= &nudge2=, Mobile &hdrm= &nudgem=). Nothing
+  // picked = the link opens on Mobile, every view as it always has (Desktop 2 has its own defaults). ──
+  const XS_VIEWS = ['desktop', 'desktop2', 'mobile'];
+  const XS_NAME = { desktop: 'Desktop', desktop2: 'Desktop 2', mobile: 'Mobile' };
+  const XS_DEF = { desktop: { ez: 100, hdr: 'top', nudge: 'float' }, desktop2: { ez: 70, hdr: 'side', nudge: 'right' }, mobile: { hdr: 'top', nudge: 'off' } };
+  const XS_SFX = { desktop: '', desktop2: '2', mobile: 'm' };
+  const XS_NOTE = {
+    desktop: 'Desktop defaults are how it has always looked: email at 100%, steps on top, the “Click File a Claim” bubble on the claim.',
+    desktop2: 'Desktop 2 is one browser window: the inbox, then the claim. Defaults: email at 70%, steps left, hint right.',
+    mobile: 'Mobile defaults are how it has always looked: steps on top, no hint.'
+  };
+  function xsGet() { try { const o = JSON.parse(localStorage.getItem('si_exp_layout') || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function xsPut(o) { try { localStorage.setItem('si_exp_layout', JSON.stringify(o)); } catch (e) {} xsRender(); }
+  const xsDev = o => (XS_VIEWS.includes(o.dev) ? o.dev : 'mobile');
+  const xsVal = (o, v, k) => (o[v] && o[v][k] != null ? o[v][k] : XS_DEF[v][k]);
+  function xsParams() {
+    const o = xsGet(), d = xsDev(o);
+    let h = d !== 'mobile' ? '&dev=' + d : '';
+    XS_VIEWS.forEach(v => Object.keys(XS_DEF[v]).forEach(k => { const x = o[v] && o[v][k]; if (x != null && x !== '') h += '&' + k + XS_SFX[v] + '=' + encodeURIComponent(x); }));
+    return h;
+  }
+  function xsRender() {
+    if (!$('xsBox')) return;
+    const o = xsGet(), v = xsDev(o);
+    const mark = (id, val) => document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === String(val)));
+    mark('xsDev', v);
+    $('xsSum').textContent = '· ' + XS_NAME[v];
+    $('xsFor').textContent = XS_NAME[v] + ' settings';
+    $('xsEzRow').hidden = v === 'mobile';
+    if (v !== 'mobile') mark('xsEz', xsVal(o, v, 'ez'));
+    mark('xsHdr', xsVal(o, v, 'hdr'));
+    mark('xsNav', xsVal(o, v, 'nudge'));
+    document.querySelector('#xsNav [data-v="float"]').hidden = v !== 'desktop';
+    document.querySelector('#xsNav [data-v="off"]').hidden = v !== 'mobile';
+    $('xsNote').textContent = XS_NOTE[v] + ' Saved in the link; Desktop, Desktop 2 and Mobile each keep their own.';
+  }
+  if (!VIEW && $('xsBox')) {
+    $('xsDev').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const o = xsGet(); o.dev = b.dataset.v; xsPut(o); });
+    [['xsEz', 'ez'], ['xsHdr', 'hdr'], ['xsNav', 'nudge']].forEach(([id, k]) => $(id).addEventListener('click', e => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      const o = xsGet(), v = xsDev(o); o[v] = o[v] || {}; o[v][k] = k === 'ez' ? +b.dataset.v : b.dataset.v; xsPut(o);
+    }));
+    $('xsReset').addEventListener('click', () => { const o = xsGet(), v = xsDev(o); delete o[v]; xsPut(o); showToast(XS_NAME[v] + ' back to its defaults'); });
+    $('xsOpen').addEventListener('click', () => window.open(experienceLink(), '_blank'));
+    // The other tool (e.g. the other Rep Hub tab) changed it: show the same picks here.
+    window.addEventListener('storage', e => { if (e.key === 'si_exp_layout') xsRender(); });
+    xsRender();
   }
   if (VIEW) {
     document.body.classList.add('view');
