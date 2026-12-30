@@ -201,6 +201,10 @@
   body.view .editor, body.view .pv-top { display:none; }
   body.view .wrap { padding:14px; display:block; }
   body.view .email { margin:0 auto; box-shadow:none; }
+  /* In a slide (&embed=1): no margin around the email, white to the frame's edges */
+  body.view.embed { background:#fff; }
+  body.view.embed .wrap { padding:0; max-width:none; }
+  body.view.embed .email { border-radius:0; }
   body.view .em-btn, body.view #pvRetClaim, body.view #pvRetReturn, body.view .em-btn-grey { cursor:pointer; }
 
   .btn-exp { width:100%; margin-top:10px; padding:11px; border-radius:30px; border:1px dashed var(--accent); background:transparent; color:var(--accent); font:inherit; font-weight:700; font-size:0.86em; cursor:pointer; }
@@ -723,7 +727,9 @@
   // ── Customer Email → Claim experience ──
   // The rep's latest design is kept in this browser (same origin as the Claim Wizard) so either
   // tool can build one combined link. View mode never writes it back.
-  const VIEW = new URLSearchParams(location.search).get('view') === '1';
+  // &embed=1: inside a slide (Deal Rooms sends it). View-only on its own, edge to edge in its frame.
+  const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+  const VIEW = EMBED || new URLSearchParams(location.search).get('view') === '1';
   let _saveT = 0;
   function saveShared() {
     if (VIEW) return;
@@ -791,6 +797,7 @@
   }
   if (VIEW) {
     document.body.classList.add('view');
+    if (EMBED) document.body.classList.add('embed');
     // Any "File a Claim" in the email hands off to the claim wizard beside it.
     ['pvBtn', 'pvRetClaim'].forEach(id => $(id).addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*')));
     document.querySelector('[data-claim]').addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*'));
