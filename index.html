@@ -201,7 +201,7 @@
   body.view .editor, body.view .pv-top { display:none; }
   body.view .wrap { padding:14px; display:block; }
   body.view .email { margin:0 auto; box-shadow:none; }
-  body.view .em-btn, body.view #pvRetClaim, body.view .em-btn-grey { cursor:pointer; }
+  body.view .em-btn, body.view #pvRetClaim, body.view #pvRetReturn, body.view .em-btn-grey { cursor:pointer; }
 
   .btn-exp { width:100%; margin-top:10px; padding:11px; border-radius:30px; border:1px dashed var(--accent); background:transparent; color:var(--accent); font:inherit; font-weight:700; font-size:0.86em; cursor:pointer; }
   .btn-exp:hover { background:var(--chip); }
@@ -794,6 +794,8 @@
     // Any "File a Claim" in the email hands off to the claim wizard beside it.
     ['pvBtn', 'pvRetClaim'].forEach(id => $(id).addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*')));
     document.querySelector('[data-claim]').addEventListener('click', () => parent.postMessage({ siExp: 'claim' }, '*'));
+    // "Start a Return": told to the page around it (the Demo Room Deck's email slide answers; others ignore it).
+    [$('pvRetReturn'), document.querySelector('#pvDelivRet a.last')].forEach(a => a.addEventListener('click', () => parent.postMessage({ siExp: 'return' }, '*')));
     window.addEventListener('message', e => { const d = e.data; if (d && d.siExp === 'set') { if (d.type) state.type = d.type; render(); scrollTo(0, 0); } });
     // The experience's Desktop email zoom (1 = as before). Only the email scales: the page around it keeps its
     // width, so the email keeps the layout its pane gives it and simply shows more of itself, smaller.
